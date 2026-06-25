@@ -1,0 +1,15 @@
+services:
+  timetracker:
+    build: .
+    container_name: timetracker
+    ports:
+      - "8000:8000"
+    volumes:
+      - timetracker_data:/app/data
+    environment:
+      - SECRET_KEY=bitte-aendern-sicheres-passwort-hier
+      - DATABASE_PATH=/app/data/timetracker.db
+    restart: unless-stopped
+
+volumes:
+  timetracker_data:

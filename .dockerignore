@@ -1,0 +1,12 @@
+# Python
+backend/.venv/
+backend/__pycache__/
+backend/*.pyc
+backend/timetracker.db
+
+# Entwicklung
+.claude/
+*.bat
+*.sh
+INSTALLATION.md
+.gitignore

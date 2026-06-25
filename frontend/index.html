@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time Tracker</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/static/translations.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f3;
+      --surface: #ffffff;
+      --surface-2: #f9f9f8;
+      --border: rgba(0,0,0,0.10);
+      --border-strong: rgba(0,0,0,0.18);
+      --text: #1a1a18;
+      --text-muted: #888780;
+      --text-secondary: #5f5e5a;
+      --radius: 8px;
+      --purple: #534AB7; --purple-bg: #EEEDFE; --purple-dark: #3C3489;
+      --teal:   #0F6E56; --teal-bg:   #E1F5EE; --teal-dark:   #085041;
+      --amber:  #854F0B; --amber-bg:  #FAEEDA; --amber-dark:  #633806;
+      --gray:   #5F5E5A; --gray-bg:   #F1EFE8; --gray-dark:   #444441;
+      --danger: #A32D2D; --danger-bg: #FCEBEB;
+    }
+
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+
+    /* ── Auth ── */
+    #auth-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+    .auth-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; padding: 2rem; width: 100%; max-width: 400px; }
+    .auth-card h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .auth-card p { font-size: 14px; color: var(--text-muted); margin-bottom: 1.5rem; }
+    .auth-tabs { display: flex; border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.5rem; }
+    .auth-tab { flex: 1; padding: 8px; font-size: 14px; cursor: pointer; border: none; background: transparent; color: var(--text-secondary); }
+    .auth-tab.active { background: var(--surface-2); color: var(--text); font-weight: 500; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 9px 12px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); font-size: 14px; background: var(--surface); color: var(--text); outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(83,74,183,0.12); }
+    .btn-primary { width: 100%; padding: 10px; background: var(--purple); color: white; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .auth-error { font-size: 13px; color: var(--danger); background: var(--danger-bg); padding: 8px 12px; border-radius: var(--radius); margin-bottom: 1rem; display: none; }
+
+    /* ── Shell ── */
+    #app-screen { display: none; min-height: 100vh; }
+    .topbar { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 0 1.5rem; display: flex; align-items: center; justify-content: space-between; height: 52px; position: sticky; top: 0; z-index: 10; }
+    .topbar-brand { font-weight: 500; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .topbar-user { font-size: 13px; color: var(--text-secondary); }
+    .btn-icon { background: none; border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; }
+    .btn-icon:hover { background: var(--surface-2); }
+    .main { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem; }
+
+    /* ── Nav ── */
+    .nav-tabs { display: flex; border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.5rem; }
+    .nav-tab { flex: 1; padding: 9px 4px; font-size: 13px; cursor: pointer; border: none; background: transparent; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+    .nav-tab.active { background: var(--surface); color: var(--text); font-weight: 500; }
+    .nav-tab:hover:not(.active) { background: var(--surface-2); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── Cards ── */
+    .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+    .card-title { font-size: 15px; font-weight: 500; margin-bottom: 1rem; }
+
+    /* ── Category buttons ── */
+    .category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+    .cat-btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; text-align: left; background: var(--surface); transition: background 0.12s, border-color 0.12s; }
+    .cat-btn:hover { background: var(--surface-2); }
+    .cat-icon { font-size: 20px; margin-bottom: 5px; color: var(--text-secondary); }
+    .cat-name { font-size: 13px; font-weight: 500; }
+    .cat-today { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .cat-btn[data-cat="project"].active      { border: 2px solid var(--purple); background: var(--purple-bg); }
+    .cat-btn[data-cat="project"].active .cat-name { color: var(--purple-dark); }
+    .cat-btn[data-cat="sales"].active        { border: 2px solid var(--teal); background: var(--teal-bg); }
+    .cat-btn[data-cat="sales"].active .cat-name { color: var(--teal-dark); }
+    .cat-btn[data-cat="education"].active    { border: 2px solid var(--amber); background: var(--amber-bg); }
+    .cat-btn[data-cat="education"].active .cat-name { color: var(--amber-dark); }
+    .cat-btn[data-cat="administration"].active { border: 2px solid var(--gray); background: var(--gray-bg); }
+    .cat-btn[data-cat="administration"].active .cat-name { color: var(--gray-dark); }
+
+    /* ── Timer ── */
+    .desc-row { margin-bottom: 1.25rem; }
+    .desc-row label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 5px; }
+    .desc-row input { width: 100%; padding: 9px 12px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); font-size: 14px; background: var(--surface); color: var(--text); outline: none; }
+    .desc-row input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(83,74,183,0.12); }
+    .timer-display { text-align: center; padding: 1rem 0; }
+    .timer-time { font-size: 52px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+    .timer-status { font-size: 13px; color: var(--text-muted); margin-top: 5px; }
+    .timer-actions { display: flex; justify-content: center; gap: 10px; margin-top: 1rem; }
+    .btn-start { padding: 10px 28px; background: var(--purple); color: white; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .btn-start:hover { background: var(--purple-dark); }
+    .btn-start.running { background: var(--danger); }
+    .btn-start.running:hover { background: #791F1F; }
+    .btn-secondary { padding: 10px 20px; background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); font-size: 14px; cursor: pointer; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .btn-secondary:hover { background: var(--surface-2); }
+
+    /* ── Stats ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 1.25rem; }
+    .stat-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+    .stat-label { font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+    .stat-value { font-size: 20px; font-weight: 500; }
+    .stat-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; }
+    .stat-fill { height: 100%; border-radius: 2px; }
+
+    /* ── Log entries ── */
+    .log-entry { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .log-entry:last-child { border-bottom: none; }
+    .log-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .log-info { flex: 1; min-width: 0; }
+    .log-desc { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .log-dur { font-size: 13px; font-weight: 500; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .log-del { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 4px 7px; border-radius: 4px; font-size: 15px; }
+    .log-del:hover { background: var(--danger-bg); color: var(--danger); }
+    .empty-state { text-align: center; padding: 2rem 0; color: var(--text-muted); font-size: 14px; }
+    .empty-state i { font-size: 28px; display: block; margin-bottom: 8px; }
+
+    /* ── Period navigation ── */
+    .period-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+    .period-label { font-size: 16px; font-weight: 500; }
+    .period-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+    .nav-btn { background: none; border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 7px 12px; cursor: pointer; color: var(--text-secondary); font-size: 15px; display: flex; align-items: center; }
+    .nav-btn:hover { background: var(--surface-2); }
+    .btn-today { font-size: 13px; padding: 6px 14px; background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; color: var(--text-secondary); }
+    .btn-today:hover { background: var(--surface-2); }
+
+    /* ── Week grid ── */
+    .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; margin-bottom: 1.25rem; }
+    .week-day { background: var(--surface); border: 0.5px solid var(--border); border-radius: 10px; padding: 10px 8px; text-align: center; cursor: pointer; transition: border-color 0.12s; min-height: 80px; }
+    .week-day:hover { border-color: var(--purple); }
+    .week-day.today { border: 2px solid var(--purple); }
+    .week-day.selected { background: var(--purple-bg); border: 2px solid var(--purple); }
+    .week-day.empty { opacity: 0.5; }
+    .wd-name { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .wd-num  { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+    .wd-total { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+    .wd-dots { display: flex; gap: 2px; justify-content: center; margin-top: 5px; flex-wrap: wrap; }
+    .wd-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* ── Month calendar ── */
+    .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; }
+    .month-head { font-size: 11px; color: var(--text-muted); text-align: center; padding: 4px 0; text-transform: uppercase; letter-spacing: 0.5px; }
+    .month-cell { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; padding: 6px; min-height: 64px; cursor: pointer; transition: border-color 0.12s; }
+    .month-cell:hover { border-color: var(--purple); }
+    .month-cell.today { border: 2px solid var(--purple); }
+    .month-cell.selected { background: var(--purple-bg); border: 2px solid var(--purple); }
+    .month-cell.other-month { opacity: 0.35; }
+    .mc-num { font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+    .mc-total { font-size: 11px; color: var(--text-secondary); }
+    .mc-bars { display: flex; gap: 2px; margin-top: 4px; height: 4px; border-radius: 2px; overflow: hidden; }
+    .mc-bar { height: 100%; }
+
+    /* ── Manual entry form ── */
+    .manual-form { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    .manual-form-title { font-size: 14px; font-weight: 500; margin-bottom: 1rem; display: flex; align-items: center; gap: 6px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; padding: 8px 10px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); font-size: 13px; background: var(--surface); color: var(--text); outline: none; }
+    .field input:focus, .field select:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(83,74,183,0.12); }
+    .field-full { grid-column: 1 / -1; }
+    .btn-add { background: var(--purple); color: white; border: none; border-radius: var(--radius); padding: 9px 20px; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .btn-add:hover { background: var(--purple-dark); }
+
+    /* ── Week summary bars ── */
+    .week-summary { display: flex; flex-direction: column; gap: 8px; }
+    .ws-row { display: flex; align-items: center; gap: 10px; }
+    .ws-label { font-size: 13px; color: var(--text-secondary); width: 130px; flex-shrink: 0; }
+    .ws-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .ws-bar { height: 100%; border-radius: 4px; }
+    .ws-value { font-size: 13px; font-weight: 500; width: 60px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+    /* ── Admin ── */
+    .admin-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--purple-bg); color: var(--purple-dark); font-weight: 500; margin-left: 6px; }
+    .user-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .user-row:last-child { border-bottom: none; }
+    .user-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--purple-bg); color: var(--purple-dark); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; flex-shrink: 0; }
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-size: 13px; font-weight: 500; }
+    .user-email { font-size: 12px; color: var(--text-muted); }
+    .user-actions { display: flex; gap: 6px; }
+    .btn-xs { padding: 4px 10px; font-size: 12px; border: 0.5px solid var(--border-strong); border-radius: 4px; background: transparent; cursor: pointer; color: var(--text-secondary); }
+    .btn-xs:hover { background: var(--surface-2); }
+    .btn-xs.danger:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+
+    /* ── Reporting ── */
+    .report-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 1.25rem; }
+    .report-filters .field { min-width: 140px; flex: 1; }
+    .report-filters .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .report-filters .field input,
+    .report-filters .field select { width: 100%; padding: 8px 10px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); font-size: 13px; background: var(--surface); color: var(--text); outline: none; }
+    .report-filters .field input:focus,
+    .report-filters .field select:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(83,74,183,.12); }
+    .export-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .btn-export { display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 13px; font-weight: 500; border-radius: var(--radius); cursor: pointer; border: 0.5px solid var(--border-strong); background: var(--surface); color: var(--text); }
+    .btn-export:hover { background: var(--surface-2); }
+    .btn-export.primary { background: var(--purple); color: white; border-color: var(--purple); }
+    .btn-export.primary:hover { background: var(--purple-dark); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 1.25rem; }
+    .kpi-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; }
+    .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .chart-wrap { position: relative; height: 220px; margin-bottom: 1.25rem; }
+    .report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .report-table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-muted); padding: 6px 8px; border-bottom: 0.5px solid var(--border-strong); white-space: nowrap; }
+    .report-table td { padding: 8px 8px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+    .report-table tr:last-child td { border-bottom: none; }
+    .report-table tr:hover td { background: var(--surface-2); }
+    .report-table .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .report-table .total-row td { font-weight: 500; border-top: 0.5px solid var(--border-strong); border-bottom: none; }
+    .cat-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+    .cat-pill-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .tab-sub { display: flex; gap: 0; border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.25rem; }
+    .tab-sub-btn { flex: 1; padding: 7px 8px; font-size: 13px; cursor: pointer; border: none; background: transparent; color: var(--text-secondary); }
+    .tab-sub-btn.active { background: var(--surface); color: var(--text); font-weight: 500; }
+    .tab-sub-btn:hover:not(.active) { background: var(--surface-2); }
+    .report-section { display: none; }
+    .report-section.active { display: block; }
+
+    /* ── Organization management ── */
+    .org-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+    .org-card-header { display: flex; align-items: center; gap: 12px; padding: 1rem 1.25rem; cursor: pointer; }
+    .org-card-header:hover { background: var(--surface-2); }
+    .org-avatar { width: 40px; height: 40px; border-radius: 10px; background: var(--purple-bg); color: var(--purple-dark); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; flex-shrink: 0; }
+    .org-info { flex: 1; min-width: 0; }
+    .org-name { font-size: 14px; font-weight: 500; }
+    .org-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .org-badges { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .badge-count { font-size: 12px; padding: 2px 10px; border-radius: 20px; background: var(--surface-2); color: var(--text-secondary); border: 0.5px solid var(--border); font-variant-numeric: tabular-nums; }
+    .org-body { border-top: 0.5px solid var(--border); padding: 0 1.25rem 1rem; display: none; }
+    .org-body.open { display: block; }
+    .org-actions { display: flex; gap: 6px; padding: 10px 0; }
+    .member-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .member-row:last-child { border-bottom: none; }
+    .member-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--teal-bg); color: var(--teal-dark); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; }
+    .member-info { flex: 1; min-width: 0; }
+    .member-name { font-size: 13px; font-weight: 500; }
+    .member-email { font-size: 12px; color: var(--text-muted); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .modal { background: var(--surface); border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; }
+    .modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 20px; padding: 2px; }
+    .modal-close:hover { color: var(--text); }
+    .modal-actions { display: flex; gap: 8px; margin-top: 1.25rem; }
+
+    /* ── Category management ── */
+    .cat-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .cat-row:last-child { border-bottom: none; }
+    .cat-swatch { width: 32px; height: 32px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; color: white; }
+    .cat-row-info { flex: 1; min-width: 0; }
+    .cat-row-name { font-size: 13px; font-weight: 500; }
+    .cat-row-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .cat-row-actions { display: flex; gap: 6px; align-items: center; }
+    .badge-inactive { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--surface-2); color: var(--text-muted); border: 0.5px solid var(--border); }
+    .cat-form { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-top: 1rem; }
+    .cat-form-title { font-size: 14px; font-weight: 500; margin-bottom: 1rem; }
+    .icon-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .icon-opt { width: 36px; height: 36px; border: 0.5px solid var(--border-strong); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; color: var(--text-secondary); }
+    .icon-opt:hover { background: var(--surface-2); }
+    .icon-opt.selected { border: 2px solid var(--purple); background: var(--purple-bg); color: var(--purple); }
+
+    /* ── Language switcher ── */
+    .lang-switcher { position: relative; }
+    .lang-btn { background: none; border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; }
+    .lang-btn:hover { background: var(--surface-2); }
+    .lang-dropdown { position: absolute; top: calc(100% + 6px); right: 0; background: var(--surface); border: 0.5px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); min-width: 160px; z-index: 200; overflow: hidden; display: none; }
+    .lang-dropdown.open { display: block; }
+    .lang-option { display: flex; align-items: center; gap: 8px; padding: 9px 14px; cursor: pointer; font-size: 13px; color: var(--text); }
+    .lang-option:hover { background: var(--surface-2); }
+    .lang-option.active { background: var(--purple-bg); color: var(--purple-dark); font-weight: 500; }
+    .lang-flag { font-size: 16px; }
+
+    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--text); color: white; padding: 10px 18px; border-radius: var(--radius); font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; }
+
+    .divider { border: none; border-top: 0.5px solid var(--border); margin: 1rem 0; }
+
+    @media (max-width: 540px) {
+      .category-grid { grid-template-columns: 1fr 1fr; }
+      .form-row, .form-row-3 { grid-template-columns: 1fr; }
+      .week-grid { gap: 3px; }
+      .wd-num { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Auth screen ─────────────────────────────────────────────────────────── -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <h1><i class="ti ti-clock" style="vertical-align:-3px"></i> Time Tracker</h1>
+    <p data-i18n="app.tagline">Arbeitszeiten erfassen und auswerten</p>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')" data-i18n="auth.login_tab">Anmelden</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')" data-i18n="auth.register_tab">Registrieren</button>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+    <div id="form-login">
+      <div class="form-group"><label data-i18n="auth.email">E-Mail</label><input type="email" id="login-email" placeholder="name@beispiel.de" data-i18n-ph="auth.email_ph" autocomplete="email" /></div>
+      <div class="form-group"><label data-i18n="auth.password">Passwort</label><input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" /></div>
+      <button class="btn-primary" onclick="doLogin()" data-i18n="auth.login_btn">Anmelden</button>
+    </div>
+    <div id="form-register" style="display:none">
+      <div class="form-group"><label data-i18n="auth.name">Name</label><input type="text" id="reg-name" placeholder="Vorname Nachname" data-i18n-ph="auth.name_ph" autocomplete="name" /></div>
+      <div class="form-group"><label data-i18n="auth.email">E-Mail</label><input type="email" id="reg-email" placeholder="name@beispiel.de" data-i18n-ph="auth.email_ph" autocomplete="email" /></div>
+      <div class="form-group"><label data-i18n="auth.password">Passwort <span style="color:var(--text-muted);font-size:12px" data-i18n="auth.password_hint">(mind. 6 Zeichen)</span></label><input type="password" id="reg-password" placeholder="••••••••" autocomplete="new-password" /></div>
+      <button class="btn-primary" onclick="doRegister()" data-i18n="auth.register_btn">Konto erstellen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── App screen ──────────────────────────────────────────────────────────── -->
+<div id="app-screen">
+  <header class="topbar">
+    <div class="topbar-brand"><i class="ti ti-clock" aria-hidden="true"></i> Time Tracker</div>
+    <div class="topbar-right">
+      <span class="topbar-user" id="topbar-user"></span>
+      <div class="lang-switcher" id="lang-switcher">
+        <button class="lang-btn" onclick="toggleLangDropdown()" id="lang-current">
+          <span id="lang-flag">🇩🇪</span>
+          <span id="lang-label">DE</span>
+          <i class="ti ti-chevron-down" style="font-size:12px"></i>
+        </button>
+        <div class="lang-dropdown" id="lang-dropdown">
+          <div class="lang-option" onclick="setLanguage('de')"><span class="lang-flag">🇩🇪</span> Deutsch</div>
+          <div class="lang-option" onclick="setLanguage('en')"><span class="lang-flag">🇬🇧</span> English</div>
+          <div class="lang-option" onclick="setLanguage('fr')"><span class="lang-flag">🇫🇷</span> Français</div>
+          <div class="lang-option" onclick="setLanguage('es')"><span class="lang-flag">🇪🇸</span> Español</div>
+          <div class="lang-option" onclick="setLanguage('pt')"><span class="lang-flag">🇵🇹</span> Português</div>
+          <div class="lang-option" onclick="setLanguage('uk')"><span class="lang-flag">🇺🇦</span> Українська</div>
+          <div class="lang-option" onclick="setLanguage('it')"><span class="lang-flag">🇮🇹</span> Italiano</div>
+          <div class="lang-option" onclick="setLanguage('hr')"><span class="lang-flag">🇭🇷</span> Hrvatski</div>
+        </div>
+      </div>
+      <button class="btn-icon" onclick="doLogout()" id="btn-logout"><i class="ti ti-logout" aria-hidden="true"></i> <span data-i18n="app.logout">Abmelden</span></button>
+    </div>
+  </header>
+
+  <main class="main">
+    <nav class="nav-tabs" id="nav-tabs">
+      <button class="nav-tab active"  onclick="switchTab('track')">   <i class="ti ti-player-play"></i> <span data-i18n="nav.track">Erfassen</span></button>
+      <button class="nav-tab"         onclick="switchTab('day')">      <i class="ti ti-calendar-day"></i> <span data-i18n="nav.day">Tag</span></button>
+      <button class="nav-tab"         onclick="switchTab('week')">     <i class="ti ti-calendar-week"></i> <span data-i18n="nav.week">Woche</span></button>
+      <button class="nav-tab"         onclick="switchTab('month')">    <i class="ti ti-calendar-month"></i> <span data-i18n="nav.month">Monat</span></button>
+      <button class="nav-tab"         onclick="switchTab('history')">  <i class="ti ti-history"></i> <span data-i18n="nav.history">Verlauf</span></button>
+      <button class="nav-tab" id="tab-reporting" style="display:none" onclick="switchTab('reporting')"><i class="ti ti-chart-bar"></i> <span data-i18n="nav.reporting">Reporting</span></button>
+      <button class="nav-tab" id="tab-admin" style="display:none" onclick="switchTab('admin')"><i class="ti ti-shield"></i> <span data-i18n="nav.admin">Admin</span></button>
+    </nav>
+
+    <!-- ── ERFASSEN ── -->
+    <div id="view-track" class="view active">
+      <div class="card">
+        <p class="card-title" data-i18n="timer.choose_category">Kategorie wählen</p>
+        <div class="category-grid">
+          <button class="cat-btn" data-cat="project" onclick="selectCat('project')">
+            <div class="cat-icon"><i class="ti ti-briefcase"></i></div>
+            <div class="cat-name">Projekt Work</div>
+            <div class="cat-today" id="today-project">Heute: 0 min</div>
+          </button>
+          <button class="cat-btn" data-cat="sales" onclick="selectCat('sales')">
+            <div class="cat-icon"><i class="ti ti-speakerphone"></i></div>
+            <div class="cat-name">Sales & Marketing</div>
+            <div class="cat-today" id="today-sales">Heute: 0 min</div>
+          </button>
+          <button class="cat-btn" data-cat="education" onclick="selectCat('education')">
+            <div class="cat-icon"><i class="ti ti-school"></i></div>
+            <div class="cat-name">Education</div>
+            <div class="cat-today" id="today-education">Heute: 0 min</div>
+          </button>
+          <button class="cat-btn" data-cat="administration" onclick="selectCat('administration')">
+            <div class="cat-icon"><i class="ti ti-clipboard-list"></i></div>
+            <div class="cat-name">Administration</div>
+            <div class="cat-today" id="today-administration">Heute: 0 min</div>
+          </button>
+        </div>
+        <div class="desc-row">
+          <label for="task-desc" data-i18n="timer.desc_label">Beschreibung (optional)</label>
+          <input type="text" id="task-desc" placeholder="Woran arbeitest du gerade?" data-i18n-ph="timer.desc_ph" />
+        </div>
+        <div class="timer-display">
+          <div class="timer-time" id="timer-display">00:00:00</div>
+          <div class="timer-status" id="timer-status">Kategorie wählen und starten</div>
+        </div>
+        <div class="timer-actions">
+          <button class="btn-start" id="btn-toggle" onclick="toggleTimer()">
+            <i class="ti ti-player-play"></i> <span id="btn-toggle-text" data-i18n="timer.start">Starten</span>
+          </button>
+          <button class="btn-secondary" onclick="saveEntry()" id="btn-save" style="display:none">
+            <i class="ti ti-device-floppy"></i> <span data-i18n="timer.save">Speichern</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAG ── -->
+    <div id="view-day" class="view">
+      <div class="period-nav">
+        <button class="nav-btn" onclick="shiftDay(-1)"><i class="ti ti-chevron-left"></i></button>
+        <div style="text-align:center">
+          <div class="period-label" id="day-label"></div>
+          <div class="period-sub" id="day-sub"></div>
+        </div>
+        <button class="nav-btn" onclick="shiftDay(1)"><i class="ti ti-chevron-right"></i></button>
+      </div>
+      <button class="btn-today" style="display:block;margin:0 auto 1.25rem" onclick="goToday('day')" data-i18n="period.today_btn">Heute</button>
+
+      <!-- Nachträglich eintragen -->
+      <div class="manual-form">
+        <div class="manual-form-title"><i class="ti ti-plus"></i> <span data-i18n="manual.title">Aktivität nachtragen</span></div>
+        <div class="form-row">
+          <div class="field">
+            <label data-i18n="manual.category">Kategorie</label>
+            <select id="day-cat"></select>
+          </div>
+          <div class="field">
+            <label data-i18n="manual.start_time">Uhrzeit (Start)</label>
+            <input type="time" id="day-time" value="09:00" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label data-i18n="manual.hours">Stunden</label>
+            <input type="number" id="day-hours" min="0" max="23" value="0" placeholder="0" />
+          </div>
+          <div class="field">
+            <label data-i18n="manual.minutes">Minuten</label>
+            <input type="number" id="day-minutes" min="1" max="59" value="30" placeholder="30" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label data-i18n="manual.desc">Beschreibung</label>
+          <input type="text" id="day-desc" placeholder="Was wurde gemacht?" data-i18n-ph="manual.desc_ph" />
+        </div>
+        <button class="btn-add" onclick="addManualEntry('day')"><i class="ti ti-plus"></i> <span data-i18n="manual.save_btn">Eintragen</span></button>
+      </div>
+
+      <div class="stats-grid" id="day-stats"></div>
+      <div class="card">
+        <p class="card-title" data-i18n="period.entries_title">Einträge</p>
+        <div id="day-log"></div>
+      </div>
+    </div>
+
+    <!-- ── WOCHE ── -->
+    <div id="view-week" class="view">
+      <div class="period-nav">
+        <button class="nav-btn" onclick="shiftWeek(-1)"><i class="ti ti-chevron-left"></i></button>
+        <div style="text-align:center">
+          <div class="period-label" id="week-label"></div>
+          <div class="period-sub" id="week-sub"></div>
+        </div>
+        <button class="nav-btn" onclick="shiftWeek(1)"><i class="ti ti-chevron-right"></i></button>
+      </div>
+      <button class="btn-today" style="display:block;margin:0 auto 1.25rem" onclick="goToday('week')" data-i18n="period.this_week_btn">Diese Woche</button>
+
+      <div class="week-grid" id="week-grid"></div>
+
+      <!-- Nachträglich eintragen -->
+      <div class="manual-form">
+        <div class="manual-form-title"><i class="ti ti-plus"></i> <span data-i18n="manual.title">Aktivität nachtragen</span></div>
+        <div class="form-row-3">
+          <div class="field">
+            <label data-i18n="manual.date">Datum</label>
+            <input type="date" id="week-date" />
+          </div>
+          <div class="field">
+            <label data-i18n="manual.category">Kategorie</label>
+            <select id="week-cat"></select>
+          </div>
+          <div class="field">
+            <label data-i18n="manual.start_time">Uhrzeit (Start)</label>
+            <input type="time" id="week-time" value="09:00" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label data-i18n="manual.hours">Stunden</label>
+            <input type="number" id="week-hours" min="0" max="23" value="0" placeholder="0" />
+          </div>
+          <div class="field">
+            <label data-i18n="manual.minutes">Minuten</label>
+            <input type="number" id="week-minutes" min="1" max="59" value="30" placeholder="30" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label data-i18n="manual.desc">Beschreibung</label>
+          <input type="text" id="week-desc" placeholder="Was wurde gemacht?" data-i18n-ph="manual.desc_ph" />
+        </div>
+        <button class="btn-add" onclick="addManualEntry('week')"><i class="ti ti-plus"></i> <span data-i18n="manual.save_btn">Eintragen</span></button>
+      </div>
+
+      <div class="card">
+        <p class="card-title" data-i18n="period.week_summary">Wochenzusammenfassung</p>
+        <div class="week-summary" id="week-summary"></div>
+      </div>
+
+      <div class="card" style="margin-top:1rem">
+        <p class="card-title" id="week-detail-title">Alle Einträge dieser Woche</p>
+        <div id="week-log"></div>
+      </div>
+    </div>
+
+    <!-- ── MONAT ── -->
+    <div id="view-month" class="view">
+      <div class="period-nav">
+        <button class="nav-btn" onclick="shiftMonth(-1)"><i class="ti ti-chevron-left"></i></button>
+        <div style="text-align:center">
+          <div class="period-label" id="month-label"></div>
+          <div class="period-sub" id="month-sub"></div>
+        </div>
+        <button class="nav-btn" onclick="shiftMonth(1)"><i class="ti ti-chevron-right"></i></button>
+      </div>
+      <button class="btn-today" style="display:block;margin:0 auto 1.25rem" onclick="goToday('month')" data-i18n="period.this_month_btn">Dieser Monat</button>
+
+      <div class="card">
+        <div class="month-grid" id="month-grid"></div>
+      </div>
+
+      <!-- Nachträglich eintragen -->
+      <div class="manual-form">
+        <div class="manual-form-title"><i class="ti ti-plus"></i> <span data-i18n="manual.title">Aktivität nachtragen</span></div>
+        <div class="form-row-3">
+          <div class="field">
+            <label data-i18n="manual.date">Datum</label>
+            <input type="date" id="month-date" />
+          </div>
+          <div class="field">
+            <label data-i18n="manual.category">Kategorie</label>
+            <select id="month-cat"></select>
+          </div>
+          <div class="field">
+            <label data-i18n="manual.start_time">Uhrzeit (Start)</label>
+            <input type="time" id="month-time" value="09:00" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label data-i18n="manual.hours">Stunden</label>
+            <input type="number" id="month-hours" min="0" max="23" value="0" placeholder="0" />
+          </div>
+          <div class="field">
+            <label data-i18n="manual.minutes">Minuten</label>
+            <input type="number" id="month-minutes" min="1" max="59" value="30" placeholder="30" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label data-i18n="manual.desc">Beschreibung</label>
+          <input type="text" id="month-desc" placeholder="Was wurde gemacht?" data-i18n-ph="manual.desc_ph" />
+        </div>
+        <button class="btn-add" onclick="addManualEntry('month')"><i class="ti ti-plus"></i> <span data-i18n="manual.save_btn">Eintragen</span></button>
+      </div>
+
+      <div class="stats-grid" id="month-stats"></div>
+
+      <div class="card">
+        <p class="card-title" id="month-detail-title">Einträge</p>
+        <div id="month-log"></div>
+      </div>
+    </div>
+
+    <!-- ── VERLAUF ── -->
+    <div id="view-history" class="view">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+          <p class="card-title" style="margin:0" data-i18n="history.title">Alle Einträge</p>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <input type="date" id="filter-from" style="font-size:13px;padding:5px 8px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text)" onchange="loadHistory()" />
+            <span style="font-size:13px;color:var(--text-muted)" data-i18n="history.to">bis</span>
+            <input type="date" id="filter-to" style="font-size:13px;padding:5px 8px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text)" onchange="loadHistory()" />
+          </div>
+        </div>
+        <div id="log-all"></div>
+      </div>
+    </div>
+
+    <!-- ── REPORTING ── -->
+    <div id="view-reporting" class="view">
+
+      <!-- Filter bar -->
+      <div class="card">
+        <div class="report-filters">
+          <div class="field">
+            <label data-i18n="report.from">Von</label>
+            <input type="date" id="rp-from" />
+          </div>
+          <div class="field">
+            <label data-i18n="report.to">Bis</label>
+            <input type="date" id="rp-to" />
+          </div>
+          <div class="field">
+            <label data-i18n="report.org_filter">Organisation</label>
+            <select id="rp-org">
+              <option value="" data-i18n="report.all">Alle</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="report.user_filter">Mitarbeiter</label>
+            <select id="rp-user">
+              <option value="" data-i18n="report.all">Alle</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="report.cat_filter">Kategorie</label>
+            <select id="rp-cat">
+              <option value="" data-i18n="report.all">Alle</option>
+            </select>
+          </div>
+          <div class="field" style="flex:0;min-width:auto">
+            <label>&nbsp;</label>
+            <button class="btn-add" onclick="loadReport()" style="white-space:nowrap">
+              <i class="ti ti-refresh"></i> <span data-i18n="report.evaluate_btn">Auswerten</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Export buttons -->
+        <div class="export-bar">
+          <button class="btn-export primary" onclick="exportCSV()">
+            <i class="ti ti-table-export"></i> <span data-i18n="report.csv_btn">CSV exportieren</span>
+          </button>
+          <button class="btn-export" onclick="printReport()">
+            <i class="ti ti-printer"></i> <span data-i18n="report.print_btn">Drucken / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid" id="rp-kpis">
+        <div class="kpi-card"><div class="kpi-label" data-i18n="report.kpi_hours">Gesamtstunden</div><div class="kpi-value">—</div></div>
+        <div class="kpi-card"><div class="kpi-label" data-i18n="report.kpi_entries">Einträge</div><div class="kpi-value">—</div></div>
+        <div class="kpi-card"><div class="kpi-label" data-i18n="report.kpi_users">Mitarbeiter</div><div class="kpi-value">—</div></div>
+      </div>
+
+      <!-- Sub-tabs -->
+      <div class="tab-sub">
+        <button class="tab-sub-btn active" onclick="switchReportTab('category')"><i class="ti ti-tag"></i> <span data-i18n="report.tab_category">Kategorien</span></button>
+        <button class="tab-sub-btn" onclick="switchReportTab('user')"><i class="ti ti-users"></i> <span data-i18n="report.tab_user">Mitarbeiter</span></button>
+        <button class="tab-sub-btn" onclick="switchReportTab('timeline')"><i class="ti ti-timeline"></i> <span data-i18n="report.tab_timeline">Zeitverlauf</span></button>
+      </div>
+
+      <!-- Category report -->
+      <div id="rp-section-category" class="report-section active">
+        <div class="card">
+          <p class="card-title">Stunden nach Kategorie</p>
+          <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
+          <table class="report-table" id="tbl-category">
+            <thead><tr>
+              <th>Kategorie</th>
+              <th class="num">Stunden</th>
+              <th class="num">Einträge</th>
+              <th class="num">Anteil</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- User report -->
+      <div id="rp-section-user" class="report-section">
+        <div class="card">
+          <p class="card-title">Stunden nach Mitarbeiter</p>
+          <div class="chart-wrap"><canvas id="chart-user"></canvas></div>
+          <table class="report-table" id="tbl-user">
+            <thead><tr>
+              <th>Mitarbeiter</th>
+              <th class="num">Proj.</th>
+              <th class="num">Sales</th>
+              <th class="num">Edu.</th>
+              <th class="num">Admin</th>
+              <th class="num">Gesamt</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Timeline report -->
+      <div id="rp-section-timeline" class="report-section">
+        <div class="card">
+          <p class="card-title">Zeitverlauf (täglich)</p>
+          <div class="chart-wrap" style="height:260px"><canvas id="chart-timeline"></canvas></div>
+          <table class="report-table" id="tbl-timeline">
+            <thead><tr>
+              <th>Datum</th>
+              <th class="num">Proj.</th>
+              <th class="num">Sales</th>
+              <th class="num">Edu.</th>
+              <th class="num">Admin</th>
+              <th class="num">Gesamt</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── ADMIN ── -->
+    <div id="view-admin" class="view">
+
+      <!-- Admin sub-tabs -->
+      <div class="tab-sub" style="margin-bottom:1.25rem">
+        <button class="tab-sub-btn active" onclick="switchAdminTab('orgs')"><i class="ti ti-building"></i> <span data-i18n="admin.orgs_tab">Organisationen</span></button>
+        <button class="tab-sub-btn" onclick="switchAdminTab('users')"><i class="ti ti-users"></i> <span data-i18n="admin.users_tab">Benutzer</span></button>
+        <button class="tab-sub-btn" onclick="switchAdminTab('categories')"><i class="ti ti-tag"></i> <span data-i18n="admin.cats_tab">Kategorien</span></button>
+        <button class="tab-sub-btn" onclick="switchAdminTab('entries')"><i class="ti ti-list"></i> <span data-i18n="admin.entries_tab">Einträge</span></button>
+      </div>
+
+      <!-- Organizations -->
+      <div id="admin-section-orgs" class="report-section active">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <span style="font-size:15px;font-weight:500" data-i18n="org.title">Organisationen</span>
+          <button class="btn-add" onclick="openOrgModal()"><i class="ti ti-plus"></i> <span data-i18n="org.add_btn">Organisation anlegen</span></button>
+        </div>
+        <div id="admin-orgs"></div>
+      </div>
+
+      <!-- Users -->
+      <div id="admin-section-users" class="report-section">
+        <div class="card">
+          <p class="card-title" data-i18n="admin.users_tab">Benutzer</p>
+          <div id="admin-users"></div>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div id="admin-section-categories" class="report-section">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+            <p class="card-title" style="margin:0" data-i18n="cat.title">Tätigkeitskategorien</p>
+            <button class="btn-add" onclick="toggleCatForm()" id="btn-show-cat-form">
+              <i class="ti ti-plus"></i> <span data-i18n="cat.add_btn">Neue Kategorie</span>
+            </button>
+          </div>
+
+          <!-- Add/Edit form -->
+          <div class="cat-form" id="cat-form" style="display:none">
+            <p class="cat-form-title" id="cat-form-title"><i class="ti ti-plus"></i> <span data-i18n="cat.create_title">Kategorie erstellen</span></p>
+            <input type="hidden" id="cat-edit-id" value="" />
+            <div class="form-row">
+              <div class="field">
+                <label data-i18n="cat.name_label">Name</label>
+                <input type="text" id="cat-name" placeholder="z. B. Kundenberatung" data-i18n-ph="cat.name_ph" />
+              </div>
+              <div class="field">
+                <label data-i18n="cat.color_label">Farbe</label>
+                <input type="color" id="cat-color" value="#534AB7" style="height:38px;padding:3px 6px;cursor:pointer" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:10px">
+              <label data-i18n="cat.icon_label">Icon wählen</label>
+              <div class="icon-grid" id="icon-grid"></div>
+              <input type="hidden" id="cat-icon" value="ti-tag" />
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn-add" onclick="saveCat()"><i class="ti ti-device-floppy"></i> <span data-i18n="cat.save_btn">Speichern</span></button>
+              <button class="btn-secondary" style="padding:9px 16px;font-size:13px" onclick="cancelCatForm()" data-i18n="common.cancel">Abbrechen</button>
+            </div>
+          </div>
+
+          <div id="admin-categories"></div>
+        </div>
+      </div>
+
+      <!-- Entries -->
+      <div id="admin-section-entries" class="report-section">
+        <div class="card">
+          <p class="card-title" data-i18n="log.entries_of">Alle Einträge</p>
+          <div id="admin-entries"></div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ── Org Modal ── -->
+<div class="modal-overlay" id="modal-org" style="display:none" onclick="closeModalOnBg(event,'modal-org')">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modal-org-title"><i class="ti ti-building"></i> Organisation anlegen</span>
+      <button class="modal-close" onclick="closeModal('modal-org')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="modal-org-id" />
+    <div class="form-group"><label data-i18n="org.name_label">Name</label><input type="text" id="modal-org-name" placeholder="z. B. Mustermann GmbH" data-i18n-ph="org.name_ph" /></div>
+    <div class="form-group"><label data-i18n="org.desc_label">Beschreibung (optional)</label><input type="text" id="modal-org-desc" placeholder="Kurze Beschreibung" data-i18n-ph="org.desc_ph" /></div>
+    <div class="modal-actions">
+      <button class="btn-add" onclick="saveOrg()"><i class="ti ti-device-floppy"></i> <span data-i18n="common.save">Speichern</span></button>
+      <button class="btn-secondary" style="padding:9px 16px;font-size:13px" onclick="closeModal('modal-org')" data-i18n="common.cancel">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── User Modal ── -->
+<div class="modal-overlay" id="modal-user" style="display:none" onclick="closeModalOnBg(event,'modal-user')">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modal-user-title"><i class="ti ti-user-plus"></i> Mitarbeiter anlegen</span>
+      <button class="modal-close" onclick="closeModal('modal-user')"><i class="ti ti-x"></i></button>
+    </div>
+    <input type="hidden" id="modal-user-id" />
+    <div class="form-group"><label data-i18n="user.name_label">Name</label><input type="text" id="modal-user-name" placeholder="Vorname Nachname" data-i18n-ph="auth.name_ph" /></div>
+    <div class="form-group"><label data-i18n="user.email_label">E-Mail</label><input type="email" id="modal-user-email" placeholder="name@firma.de" data-i18n-ph="auth.email_ph" /></div>
+    <div class="form-group">
+      <label id="modal-user-pw-label" data-i18n="user.pw_label">Passwort (mind. 6 Zeichen)</label>
+      <input type="password" id="modal-user-password" placeholder="••••••••" />
+    </div>
+    <div class="form-group">
+      <label data-i18n="user.org_label">Organisation</label>
+      <select id="modal-user-org">
+        <option value="" data-i18n="user.org_none">— Keine Organisation —</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label data-i18n="user.role_label">Rolle</label>
+      <select id="modal-user-role">
+        <option value="user" data-i18n="user.role_user">Mitarbeiter</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-add" onclick="saveUser()"><i class="ti ti-device-floppy"></i> <span data-i18n="common.save">Speichern</span></button>
+      <button class="btn-secondary" style="padding:9px 16px;font-size:13px" onclick="closeModal('modal-user')" data-i18n="common.cancel">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── i18n ─────────────────────────────────────────────────────────────────────
+
+const LANG_FLAGS = { de:'🇩🇪', en:'🇬🇧', fr:'🇫🇷', es:'🇪🇸', pt:'🇵🇹', uk:'🇺🇦', it:'🇮🇹', hr:'🇭🇷' };
+let currentLang = localStorage.getItem('tt_lang') || 'de';
+
+function t(path) {
+  const parts = path.split('.');
+  let obj = TRANSLATIONS[currentLang];
+  if (!obj) obj = TRANSLATIONS['de'];
+  for (const p of parts) {
+    obj = obj?.[p];
+    if (obj === undefined) break;
+  }
+  if (obj === undefined) {
+    // fallback to German
+    let fb = TRANSLATIONS['de'];
+    for (const p of parts) { fb = fb?.[p]; if (fb === undefined) break; }
+    return fb ?? path;
+  }
+  return obj;
+}
+
+function tArr(key) {
+  const lang = TRANSLATIONS[currentLang] || TRANSLATIONS['de'];
+  return lang[key] || TRANSLATIONS['de'][key] || [];
+}
+
+function applyTranslations() {
+  // Update text content
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    const val = t(key);
+    if (val && typeof val === 'string') el.textContent = val;
+  });
+  // Update placeholders
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    const key = el.getAttribute('data-i18n-ph');
+    const val = t(key);
+    if (val) el.placeholder = val;
+  });
+  // Update lang switcher display
+  const flag  = document.getElementById('lang-flag');
+  const label = document.getElementById('lang-label');
+  if (flag)  flag.textContent  = LANG_FLAGS[currentLang] || '';
+  if (label) label.textContent = currentLang.toUpperCase();
+  // Mark active option
+  document.querySelectorAll('.lang-option').forEach((el, i) => {
+    const codes = ['de','en','fr','es','pt','uk','it','hr'];
+    el.classList.toggle('active', codes[i] === currentLang);
+  });
+  // Update manual form labels that are repeated (week/month)
+  ['week','month'].forEach(v => {
+    const lbl = document.querySelector(`#view-${v} .manual-form-title span[data-i18n="manual.title"]`);
+    if (lbl) lbl.textContent = t('manual.title');
+  });
+  // Page title
+  document.title = t('app.title');
+}
+
+function toggleLangDropdown() {
+  document.getElementById('lang-dropdown').classList.toggle('open');
+}
+
+function setLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('tt_lang', lang);
+  document.getElementById('lang-dropdown').classList.remove('open');
+  applyTranslations();
+  rebuildCategorySelects();
+  if (currentUser?.role === 'admin') loadReportingUsers();
+  // Re-render visible dynamic content
+  rebuildCategoryGrid_labels();
+  const activeTab = [...document.querySelectorAll('.nav-tab')].find(t => t.classList.contains('active'));
+  const tabs = ['track','day','week','month','history','reporting','admin'];
+  const idx = [...document.querySelectorAll('.nav-tab')].indexOf(activeTab);
+  const tab = tabs[idx] || 'track';
+  if (tab === 'day')     renderDay();
+  if (tab === 'week')    renderWeek();
+  if (tab === 'month')   renderMonth();
+  if (tab === 'history') loadHistory();
+  if (tab === 'reporting' && reportData) renderReport(reportData);
+  if (tab === 'admin')   loadAdmin();
+  // Reset timer status text if timer is idle
+  if (!timer.running && !timer.elapsed) {
+    document.getElementById('timer-status').textContent = t('timer.status_default');
+  }
+}
+
+// Close lang dropdown on outside click
+document.addEventListener('click', e => {
+  const sw = document.getElementById('lang-switcher');
+  if (sw && !sw.contains(e.target)) {
+    document.getElementById('lang-dropdown')?.classList.remove('open');
+  }
+});
+
+function rebuildCategoryGrid_labels() {
+  // Update "Heute: X min" labels only — full rebuild happens via buildCategoryGrid
+  CATS_LIST.forEach(c => {
+    const el = document.getElementById('today-' + c.slug);
+    if (el) {
+      const txt = el.textContent;
+      const num = txt.split(':')[1]?.trim() || '0 min';
+      el.textContent = t('timer.today_prefix') + ' ' + num;
+    }
+  });
+}
+
+// ── Categories (dynamic) ──────────────────────────────────────────────────────
+
+let CATS = {};         // slug → { label, color, icon }
+let CATS_LIST = [];    // ordered array of category objects from API
+
+const AVAILABLE_ICONS = [
+  'ti-briefcase','ti-speakerphone','ti-school','ti-clipboard-list',
+  'ti-code','ti-users','ti-chart-bar','ti-phone','ti-mail','ti-settings',
+  'ti-truck','ti-building','ti-heart','ti-star','ti-flag','ti-tool',
+  'ti-calculator','ti-calendar','ti-camera','ti-cloud','ti-database',
+  'ti-file-text','ti-globe','ti-home','ti-map','ti-message','ti-pen',
+  'ti-printer','ti-shield','ti-shopping-cart','ti-tag','ti-target',
+  'ti-video','ti-wallet','ti-wifi','ti-zoom-in'
+];
+
+async function loadCategories() {
+  try {
+    const cats = await apiFetch('/api/categories');
+    CATS_LIST = cats;
+    CATS = {};
+    cats.forEach(c => { CATS[c.slug] = { label: c.name, color: c.color, icon: c.icon, id: c.id, active: c.active }; });
+  } catch(_) {}
+}
+
+const DAY_NAMES   = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const MONTH_NAMES = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+
+let token       = localStorage.getItem('tt_token');
+let currentUser = JSON.parse(localStorage.getItem('tt_user') || 'null');
+let timer       = { selected:null, running:false, startTime:null, elapsed:0, intervalId:null };
+
+// Cursor dates for each period view
+let dayCursor   = new Date();
+let weekCursor  = new Date();
+let monthCursor = new Date();
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+
+const pad = n => String(n).padStart(2,'0');
+function fmtSec(s) { return `${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`; }
+function fmtMin(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return h > 0 ? `${h}h ${m}min` : `${m} min`;
+}
+function toDateStr(d) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function todayStr()   { return toDateStr(new Date()); }
+
+function startOfWeek(d) {
+  const r = new Date(d);
+  const day = r.getDay(); // 0=Sun
+  const diff = (day === 0) ? -6 : 1 - day; // Monday
+  r.setDate(r.getDate() + diff);
+  r.setHours(0,0,0,0);
+  return r;
+}
+
+function initials(name) { return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+
+function toast(msg, dur=2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), dur);
+}
+
+async function apiFetch(path, opts={}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type':'application/json', ...(token ? {Authorization:`Bearer ${token}`} : {}), ...opts.headers }
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok) throw new Error(data.detail || 'Fehler');
+  return data;
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', ['login','register'][i]===tab));
+  document.getElementById('form-login').style.display    = tab==='login'    ? '' : 'none';
+  document.getElementById('form-register').style.display = tab==='register' ? '' : 'none';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function doLogin() {
+  try {
+    const data = await apiFetch('/api/auth/login', { method:'POST', body: JSON.stringify({
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-password').value
+    })});
+    setSession(data);
+  } catch(e) { showAuthError(e.message); }
+}
+
+async function doRegister() {
+  try {
+    const data = await apiFetch('/api/auth/register', { method:'POST', body: JSON.stringify({
+      name:     document.getElementById('reg-name').value.trim(),
+      email:    document.getElementById('reg-email').value.trim(),
+      password: document.getElementById('reg-password').value
+    })});
+    setSession(data);
+  } catch(e) { showAuthError(e.message); }
+}
+
+function setSession(data) {
+  token = data.token; currentUser = data.user;
+  localStorage.setItem('tt_token', token);
+  localStorage.setItem('tt_user', JSON.stringify(currentUser));
+  showApp();
+}
+
+function doLogout() {
+  token = null; currentUser = null;
+  localStorage.removeItem('tt_token'); localStorage.removeItem('tt_user');
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+// ── App init ──────────────────────────────────────────────────────────────────
+
+async function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  document.getElementById('topbar-user').textContent = currentUser.name;
+  await loadCategories();
+  buildCategoryGrid();
+  rebuildCategorySelects();
+  applyTranslations();
+  if (currentUser.role === 'admin') {
+    document.getElementById('tab-admin').style.display = '';
+    document.getElementById('tab-reporting').style.display = '';
+    loadReportingUsers();
+    initReportDates();
+  }
+  loadTodayBadges();
+}
+
+function buildCategoryGrid() {
+  const grid = document.querySelector('.category-grid');
+  if (!grid) return;
+  grid.innerHTML = CATS_LIST.map(c => `
+    <button class="cat-btn" data-cat="${c.slug}" onclick="selectCat('${c.slug}')">
+      <div class="cat-icon" style="color:${c.color}"><i class="ti ${c.icon}"></i></div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-today" id="today-${c.slug}">Heute: 0 min</div>
+    </button>`).join('');
+
+  // Inject per-category active styles dynamically
+  let styleEl = document.getElementById('dyn-cat-styles');
+  if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'dyn-cat-styles'; document.head.appendChild(styleEl); }
+  styleEl.textContent = CATS_LIST.map(c => `
+    .cat-btn[data-cat="${c.slug}"].active { border: 2px solid ${c.color}; background: ${hexToFaint(c.color)}; }
+    .cat-btn[data-cat="${c.slug}"].active .cat-name { color: ${c.color}; }
+  `).join('');
+}
+
+function hexToFaint(hex) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},0.10)`;
+}
+
+function rebuildCategorySelects() {
+  const ids = ['day-cat','week-cat','month-cat','rp-cat'];
+  ids.forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const isRp = id === 'rp-cat';
+    sel.innerHTML = (isRp ? `<option value="">${t('report.all')}</option>` : '') +
+      CATS_LIST.map(c => `<option value="${c.slug}">${c.name}</option>`).join('');
+  });
+}
+
+function switchTab(tab) {
+  const tabs = ['track','day','week','month','history','reporting','admin'];
+  document.querySelectorAll('.nav-tab').forEach((t,i) => t.classList.toggle('active', tabs[i]===tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  if (tab==='day')       renderDay();
+  if (tab==='week')      renderWeek();
+  if (tab==='month')     renderMonth();
+  if (tab==='history')   loadHistory();
+  if (tab==='reporting') loadReport();
+  if (tab==='admin')     loadAdmin();
+}
+
+// ── Timer ─────────────────────────────────────────────────────────────────────
+
+function selectCat(cat) {
+  if (timer.running) return;
+  timer.selected = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.cat-btn[data-cat="${cat}"]`).classList.add('active');
+  document.getElementById('timer-status').textContent = CATS[cat].label + ' ' + t('timer.status_ready');
+}
+
+function toggleTimer() {
+  if (!timer.selected) { document.getElementById('timer-status').textContent = t('timer.status_select'); return; }
+  if (!timer.running) {
+    timer.running = true;
+    timer.startTime = Date.now() - timer.elapsed*1000;
+    timer.intervalId = setInterval(tick, 1000);
+    document.getElementById('btn-toggle-text').textContent = t('timer.pause');
+    document.getElementById('btn-toggle').classList.add('running');
+    document.getElementById('btn-save').style.display = 'inline-flex';
+    document.getElementById('timer-status').textContent = CATS[timer.selected].label + ' ' + t('timer.status_running');
+    document.querySelectorAll('.cat-btn').forEach(b => { b.style.pointerEvents='none'; b.style.opacity='0.55'; });
+    document.querySelector(`.cat-btn[data-cat="${timer.selected}"]`).style.opacity='1';
+  } else {
+    timer.running = false;
+    clearInterval(timer.intervalId);
+    document.getElementById('btn-toggle-text').textContent = t('timer.resume');
+    document.getElementById('btn-toggle').classList.remove('running');
+    document.getElementById('timer-status').textContent = t('timer.status_paused');
+  }
+}
+
+function tick() {
+  timer.elapsed = Math.floor((Date.now() - timer.startTime)/1000);
+  document.getElementById('timer-display').textContent = fmtSec(timer.elapsed);
+}
+
+async function saveEntry() {
+  if (timer.elapsed < 5) { toast(t('timer.min_5sec')); return; }
+  const desc = document.getElementById('task-desc').value.trim() || CATS[timer.selected].label;
+  const startedAt = new Date(timer.startTime).toISOString();
+  try {
+    await apiFetch('/api/entries', { method:'POST', body: JSON.stringify({
+      category: timer.selected, description: desc,
+      duration: timer.elapsed, date: todayStr(), started_at: startedAt
+    })});
+    toast(t('timer.saved_toast'));
+    resetTimer();
+    loadTodayBadges();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+function resetTimer() {
+  clearInterval(timer.intervalId);
+  timer = { selected:null, running:false, startTime:null, elapsed:0, intervalId:null };
+  document.getElementById('timer-display').textContent = '00:00:00';
+  document.getElementById('timer-status').textContent = t('timer.status_default');
+  document.getElementById('btn-toggle-text').textContent = t('timer.start');
+  document.getElementById('btn-toggle').classList.remove('running');
+  document.getElementById('btn-save').style.display = 'none';
+  document.getElementById('task-desc').value = '';
+  document.querySelectorAll('.cat-btn').forEach(b => { b.classList.remove('active'); b.style.pointerEvents=''; b.style.opacity=''; });
+}
+
+async function loadTodayBadges() {
+  try {
+    const entries = await apiFetch(`/api/entries?date_from=${todayStr()}&date_to=${todayStr()}`);
+    Object.keys(CATS).forEach(cat => {
+      const total = entries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0);
+      const el = document.getElementById('today-'+cat);
+      if (el) el.textContent = t('timer.today_prefix') + ' ' + fmtMin(total);
+    });
+  } catch(_) {}
+}
+
+// ── Manual entry ──────────────────────────────────────────────────────────────
+
+async function addManualEntry(view) {
+  const dateEl  = document.getElementById(view+'-date');
+  const catEl   = document.getElementById(view+'-cat');
+  const timeEl  = document.getElementById(view+'-time');
+  const hoursEl = document.getElementById(view+'-hours');
+  const minsEl  = document.getElementById(view+'-minutes');
+  const descEl  = document.getElementById(view+'-desc');
+
+  const date    = view==='day' ? toDateStr(dayCursor) : (dateEl?.value || todayStr());
+  const cat     = catEl.value;
+  const timePart= timeEl.value || '09:00';
+  const hours   = parseInt(hoursEl.value)||0;
+  const mins    = parseInt(minsEl.value)||0;
+  const duration = hours*3600 + mins*60;
+  const desc    = descEl.value.trim() || CATS[cat].label;
+
+  if (duration < 60) { toast(t('manual.min_dur')); return; }
+
+  const startedAt = `${date}T${timePart}:00`;
+
+  try {
+    await apiFetch('/api/entries', { method:'POST', body: JSON.stringify({
+      category: cat, description: desc, duration, date, started_at: startedAt
+    })});
+    toast(t('manual.saved_toast'));
+    descEl.value = '';
+    hoursEl.value = '0';
+    minsEl.value = '30';
+    loadTodayBadges();
+    if (view==='day')   renderDay();
+    if (view==='week')  renderWeek();
+    if (view==='month') renderMonth();
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+
+// ── Delete entry ──────────────────────────────────────────────────────────────
+
+async function deleteEntry(id) {
+  try {
+    await apiFetch(`/api/entries/${id}`, { method:'DELETE' });
+    toast(t('log.deleted'));
+    loadTodayBadges();
+    const active = [...document.querySelectorAll('.nav-tab')].findIndex(t=>t.classList.contains('active'));
+    const tabs = ['track','day','week','month','history','admin'];
+    const tab = tabs[active];
+    if (tab==='day')     renderDay();
+    if (tab==='week')    renderWeek();
+    if (tab==='month')   renderMonth();
+    if (tab==='history') loadHistory();
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+
+// ── Log renderer ──────────────────────────────────────────────────────────────
+
+function renderLog(containerId, entries, showDate=false) {
+  const el = document.getElementById(containerId);
+  if (!entries.length) {
+    el.innerHTML = `<div class="empty-state"><i class="ti ti-clock"></i>${t('log.empty')}</div>`; return;
+  }
+  el.innerHTML = entries.map(e => `
+    <div class="log-entry">
+      <div class="log-dot" style="background:${CATS[e.category]?.color||'#888'}"></div>
+      <div class="log-info">
+        <div class="log-desc">${e.description}</div>
+        <div class="log-meta">${CATS[e.category]?.label||e.category}${showDate?' · '+e.date:''} · ${(e.started_at||'').slice(11,16)}${t('common.time_suffix') ? ' '+t('common.time_suffix') : ''}</div>
+      </div>
+      <div class="log-dur">${fmtMin(e.duration)}</div>
+      <button class="log-del" onclick="deleteEntry(${e.id})" aria-label="Löschen"><i class="ti ti-trash"></i></button>
+    </div>`).join('');
+}
+
+function renderStats(containerId, entries) {
+  const maxSec = Math.max(...Object.keys(CATS).map(cat=>entries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0)),1);
+  document.getElementById(containerId).innerHTML = Object.keys(CATS).map(cat => {
+    const sec = entries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0);
+    return `<div class="stat-card">
+      <div class="stat-label">${CATS[cat].label}</div>
+      <div class="stat-value">${fmtMin(sec)}</div>
+      <div class="stat-bar"><div class="stat-fill" style="width:${Math.round(sec/maxSec*100)}%;background:${CATS[cat].color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ── DAY VIEW ──────────────────────────────────────────────────────────────────
+
+function shiftDay(n) { dayCursor.setDate(dayCursor.getDate()+n); renderDay(); }
+function goToday(view) {
+  if (view==='day')   { dayCursor=new Date();   renderDay(); }
+  if (view==='week')  { weekCursor=new Date();  renderWeek(); }
+  if (view==='month') { monthCursor=new Date(); renderMonth(); }
+}
+
+async function renderDay() {
+  const d = dayCursor;
+  const ds = toDateStr(d);
+  const isToday = ds === todayStr();
+  const days   = tArr('days');
+  const months = tArr('months');
+  document.getElementById('day-label').textContent = `${days[d.getDay()]}, ${d.getDate()}. ${months[d.getMonth()]} ${d.getFullYear()}`;
+  document.getElementById('day-sub').textContent = isToday ? t('period.today_label') : '';
+
+  const entries = await apiFetch(`/api/entries?date_from=${ds}&date_to=${ds}`).catch(()=>[]);
+  renderStats('day-stats', entries);
+  renderLog('day-log', entries, false);
+}
+
+// ── WEEK VIEW ─────────────────────────────────────────────────────────────────
+
+function shiftWeek(n) { weekCursor.setDate(weekCursor.getDate()+n*7); renderWeek(); }
+
+async function renderWeek() {
+  const mon = startOfWeek(weekCursor);
+  const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+  const monStr = toDateStr(mon), sunStr = toDateStr(sun);
+  const months = tArr('months');
+
+  document.getElementById('week-label').textContent =
+    `${mon.getDate()}. ${months[mon.getMonth()]} – ${sun.getDate()}. ${months[sun.getMonth()]} ${sun.getFullYear()}`;
+  document.getElementById('week-sub').textContent = `${t('period.kw_label')} ${getISOWeek(mon)}`;
+
+  // Pre-fill date picker to first day of week
+  const weekDateInput = document.getElementById('week-date');
+  if (!weekDateInput.value || weekDateInput.value < monStr || weekDateInput.value > sunStr) {
+    weekDateInput.value = todayStr() >= monStr && todayStr() <= sunStr ? todayStr() : monStr;
+  }
+
+  const entries = await apiFetch(`/api/entries?date_from=${monStr}&date_to=${sunStr}`).catch(()=>[]);
+
+  // Week grid
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+  for (let i=0; i<7; i++) {
+    const day = new Date(mon); day.setDate(mon.getDate()+i);
+    const ds = toDateStr(day);
+    const dayEntries = entries.filter(e=>e.date===ds);
+    const total = dayEntries.reduce((s,e)=>s+e.duration,0);
+    const isT = ds===todayStr();
+    const dots = Object.keys(CATS).map(cat => {
+      const hasCat = dayEntries.some(e=>e.category===cat);
+      return hasCat ? `<div class="wd-dot" style="background:${CATS[cat].color}"></div>` : '';
+    }).join('');
+    const daysWeek = tArr('days_week');
+    grid.innerHTML += `<div class="week-day${isT?' today':''}" onclick="jumpToDay('${ds}')">
+      <div class="wd-name">${daysWeek[i]}</div>
+      <div class="wd-num">${day.getDate()}</div>
+      <div class="wd-total">${total>0?fmtMin(total):''}</div>
+      <div class="wd-dots">${dots}</div>
+    </div>`;
+  }
+
+  // Summary bars
+  const totalSec = entries.reduce((s,e)=>s+e.duration,0);
+  const maxCat = Math.max(...Object.keys(CATS).map(cat=>entries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0)),1);
+  document.getElementById('week-summary').innerHTML = Object.keys(CATS).map(cat => {
+    const sec = entries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0);
+    return `<div class="ws-row">
+      <div class="ws-label">${CATS[cat].label}</div>
+      <div class="ws-bar-wrap"><div class="ws-bar" style="width:${Math.round(sec/maxCat*100)}%;background:${CATS[cat].color}"></div></div>
+      <div class="ws-value">${fmtMin(sec)}</div>
+    </div>`;
+  }).join('') + `<hr class="divider"><div class="ws-row">
+    <div class="ws-label" style="font-weight:500">${t('period.total')}</div>
+    <div class="ws-bar-wrap"></div>
+    <div class="ws-value" style="font-weight:500">${fmtMin(totalSec)}</div>
+  </div>`;
+
+  document.getElementById('week-detail-title').textContent = `${t('log.entries_of')} (${entries.length})`;
+  renderLog('week-log', entries, true);
+}
+
+function jumpToDay(ds) {
+  dayCursor = new Date(ds+'T12:00:00');
+  switchTab('day');
+}
+
+function getISOWeek(d) {
+  const date = new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  date.setUTCDate(date.getUTCDate()+4-(date.getUTCDay()||7));
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1));
+  return Math.ceil((((date-yearStart)/86400000)+1)/7);
+}
+
+// ── MONTH VIEW ────────────────────────────────────────────────────────────────
+
+function shiftMonth(n) { monthCursor.setMonth(monthCursor.getMonth()+n); renderMonth(); }
+
+async function renderMonth() {
+  const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+  const months = tArr('months');
+  document.getElementById('month-label').textContent = `${months[m]} ${y}`;
+
+  const firstDay = new Date(y, m, 1);
+  const lastDay  = new Date(y, m+1, 0);
+  const firstStr = toDateStr(firstDay), lastStr = toDateStr(lastDay);
+
+  // Pre-fill date picker
+  const monthDateInput = document.getElementById('month-date');
+  if (!monthDateInput.value || monthDateInput.value < firstStr || monthDateInput.value > lastStr) {
+    monthDateInput.value = todayStr() >= firstStr && todayStr() <= lastStr ? todayStr() : firstStr;
+  }
+
+  const entries = await apiFetch(`/api/entries?date_from=${firstStr}&date_to=${lastStr}`).catch(()=>[]);
+
+  // Calendar grid
+  const grid = document.getElementById('month-grid');
+  let html = tArr('days_week').map(d=>`<div class="month-head">${d}</div>`).join('');
+
+  // Offset: Monday=0
+  let startOffset = firstDay.getDay()-1; // getDay(): Sun=0
+  if (startOffset < 0) startOffset = 6;
+
+  // Days from previous month
+  for (let i=0; i<startOffset; i++) {
+    const pd = new Date(y,m,1-startOffset+i);
+    html += `<div class="month-cell other-month"><div class="mc-num" style="color:var(--text-muted)">${pd.getDate()}</div></div>`;
+  }
+
+  // Days of this month
+  for (let d=1; d<=lastDay.getDate(); d++) {
+    const ds = `${y}-${pad(m+1)}-${pad(d)}`;
+    const dayEntries = entries.filter(e=>e.date===ds);
+    const total = dayEntries.reduce((s,e)=>s+e.duration,0);
+    const isT = ds===todayStr();
+    const totalW = Math.max(total,1);
+    const bars = Object.keys(CATS).map(cat => {
+      const sec = dayEntries.filter(e=>e.category===cat).reduce((s,e)=>s+e.duration,0);
+      return sec>0 ? `<div class="mc-bar" style="flex:${sec};background:${CATS[cat].color}"></div>` : '';
+    }).join('');
+    html += `<div class="month-cell${isT?' today':''}" onclick="jumpToDay('${ds}')">
+      <div class="mc-num">${d}</div>
+      ${total>0?`<div class="mc-total">${fmtMin(total)}</div><div class="mc-bars">${bars}</div>`:''}
+    </div>`;
+  }
+
+  grid.innerHTML = html;
+
+  const totalSec = entries.reduce((s,e)=>s+e.duration,0);
+  document.getElementById('month-sub').textContent = `${t('period.total_prefix')} ${fmtMin(totalSec)}`;
+
+  renderStats('month-stats', entries);
+  document.getElementById('month-detail-title').textContent = `${t('period.entries_title')} (${entries.length})`;
+  renderLog('month-log', entries, true);
+}
+
+// ── HISTORY ───────────────────────────────────────────────────────────────────
+
+async function loadHistory() {
+  const from = document.getElementById('filter-from').value;
+  const to   = document.getElementById('filter-to').value;
+  let url = '/api/entries?';
+  if (from) url += `date_from=${from}&`;
+  if (to)   url += `date_to=${to}&`;
+  const entries = await apiFetch(url).catch(()=>[]);
+  renderLog('log-all', entries, true);
+}
+
+// ── ADMIN ─────────────────────────────────────────────────────────────────────
+
+async function loadAdmin() {
+  const active = document.querySelector('#view-admin .tab-sub-btn.active');
+  const idx    = [...document.querySelectorAll('#view-admin .tab-sub-btn')].indexOf(active);
+  const tab    = ['orgs','users','categories','entries'][idx] || 'orgs';
+  if (tab === 'orgs')       await renderAdminOrgs();
+  if (tab === 'users')      await renderAdminUsers();
+  if (tab === 'categories') await renderAdminCategories();
+  if (tab === 'entries')    await renderAdminEntries();
+}
+
+async function renderAdminUsers() {
+  const users = await apiFetch('/api/admin/users').catch(()=>[]);
+  document.getElementById('admin-users').innerHTML = users.length ? users.map(u => `
+    <div class="user-row">
+      <div class="user-avatar">${initials(u.name)}</div>
+      <div class="user-info">
+        <div class="user-name">${u.name}${u.role==='admin'?'<span class="admin-badge">Admin</span>':''}</div>
+        <div class="user-email">${u.email}</div>
+      </div>
+      <div class="user-actions">
+        ${u.id!==currentUser.id ? `
+          <button class="btn-xs" onclick="toggleRole(${u.id},'${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'Zu User':'Zu Admin'}</button>
+          <button class="btn-xs danger" onclick="deleteUser(${u.id})"><i class="ti ti-trash"></i></button>
+        ` : '<span style="font-size:12px;color:var(--text-muted)">Du</span>'}
+      </div>
+    </div>`).join('') : '<div class="empty-state"><i class="ti ti-users"></i>Keine Benutzer</div>';
+}
+
+async function renderAdminEntries() {
+  const entries = await apiFetch('/api/admin/entries').catch(()=>[]);
+  document.getElementById('admin-entries').innerHTML = entries.length ? entries.map(e => `
+    <div class="log-entry">
+      <div class="log-dot" style="background:${CATS[e.category]?.color||'#888'}"></div>
+      <div class="log-info">
+        <div class="log-desc">${e.description}</div>
+        <div class="log-meta">${e.user_name} · ${CATS[e.category]?.label||e.category} · ${e.date}</div>
+      </div>
+      <div class="log-dur">${fmtMin(e.duration)}</div>
+    </div>`).join('') : '<div class="empty-state"><i class="ti ti-clock"></i>Noch keine Einträge</div>';
+}
+
+async function toggleRole(userId, newRole) {
+  try { await apiFetch(`/api/admin/users/${userId}/role?role=${newRole}`,{method:'PATCH'}); toast(t('user.role_changed')); loadAdmin(); }
+  catch(e) { toast(t('common.error')+' '+e.message); }
+}
+async function deleteUser(userId) {
+  if (!confirm(t('user.delete_confirm'))) return;
+  try { await apiFetch(`/api/admin/users/${userId}`,{method:'DELETE'}); toast(t('user.deleted')); loadAdmin(); }
+  catch(e) { toast(t('common.error')+' '+e.message); }
+}
+
+// ── Keyboard ──────────────────────────────────────────────────────────────────
+
+document.getElementById('login-password').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('reg-password').addEventListener('keydown',  e => { if(e.key==='Enter') doRegister(); });
+
+// ── Reporting ─────────────────────────────────────────────────────────────────
+
+let chartCategory = null, chartUser = null, chartTimeline = null;
+let reportData = null;
+
+const CAT_ORDER  = ['project','sales','education','administration'];
+const CAT_COLORS = ['#534AB7','#0F6E56','#854F0B','#5F5E5A'];
+const CAT_LABELS = ['Projekt Work','Sales & Marketing','Education','Administration'];
+
+function fmtH(sec) {
+  const val = (sec/3600).toFixed(1);
+  return (['de','fr','it','pt','hr'].includes(currentLang) ? val.replace('.',',') : val) + ' h';
+}
+function fmtHNum(sec) { return (sec/3600).toFixed(1); }
+
+function switchReportTab(tab) {
+  document.querySelectorAll('.tab-sub-btn').forEach((b,i)=>
+    b.classList.toggle('active', ['category','user','timeline'][i]===tab));
+  document.querySelectorAll('.report-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('rp-section-'+tab).classList.add('active');
+  if (reportData) renderReportTab(tab, reportData);
+}
+
+async function loadReport() {
+  const from = document.getElementById('rp-from').value;
+  const to   = document.getElementById('rp-to').value;
+  const uid  = document.getElementById('rp-user').value;
+  const org  = document.getElementById('rp-org').value;
+  let url = '/api/admin/reports/summary?';
+  if (from) url += `date_from=${from}&`;
+  if (to)   url += `date_to=${to}&`;
+  if (uid)  url += `user_id=${uid}&`;
+  if (org)  url += `organization_id=${org}&`;
+  try {
+    reportData = await apiFetch(url);
+    renderReport(reportData);
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+
+function renderReport(data) {
+  // KPIs
+  const hrs = (data.total_seconds/3600).toFixed(1).replace('.',',');
+  const activeUsers = new Set((data.by_user||[]).filter(u=>u.total_seconds>0).map(u=>u.user_id)).size;
+  document.getElementById('rp-kpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">${t('report.kpi_hours')}</div><div class="kpi-value">${hrs} h</div><div class="kpi-sub">${data.entry_count} ${t('report.col_entries').toLowerCase()}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${t('report.kpi_entries')}</div><div class="kpi-value">${data.entry_count}</div><div class="kpi-sub">${t('report.kpi_entries_sub')}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${t('report.kpi_users')}</div><div class="kpi-value">${activeUsers}</div><div class="kpi-sub">${t('report.kpi_users_sub')}</div></div>
+  `;
+  const active = document.querySelector('.tab-sub-btn.active');
+  const tabs = ['category','user','timeline'];
+  const idx = [...document.querySelectorAll('.tab-sub-btn')].indexOf(active);
+  renderReportTab(tabs[idx] || 'category', data);
+}
+
+function renderReportTab(tab, data) {
+  if (tab === 'category') renderCategoryTab(data);
+  if (tab === 'user')     renderUserTab(data);
+  if (tab === 'timeline') renderTimelineTab(data);
+}
+
+function renderCategoryTab(data) {
+  document.querySelector('#rp-section-category .card-title').textContent = t('report.cat_chart');
+  const total = data.total_seconds || 1;
+  const cats  = data.by_category || [];
+
+  // Chart
+  if (chartCategory) chartCategory.destroy();
+  const ctx = document.getElementById('chart-category').getContext('2d');
+  chartCategory = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: CAT_LABELS,
+      datasets: [{
+        data: CAT_ORDER.map(c => {
+          const r = cats.find(x=>x.category===c);
+          return r ? parseFloat(fmtHNum(r.total_seconds)) : 0;
+        }),
+        backgroundColor: CAT_COLORS,
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.parsed.y.toFixed(1).replace('.',',') + ' h' }}},
+      scales: { y: { beginAtZero:true, ticks: { callback: v => v+'h' }, grid: { color:'rgba(0,0,0,0.06)' }}, x: { grid: { display:false }}}
+    }
+  });
+
+  // Table headers
+  document.querySelector('#tbl-category thead tr').innerHTML = `
+    <th>${t('report.col_category')}</th><th class="num">${t('report.col_hours')}</th>
+    <th class="num">${t('report.col_entries')}</th><th class="num">${t('report.col_share')}</th>`;
+  const tbody = document.querySelector('#tbl-category tbody');
+  tbody.innerHTML = [...cats].sort((a,b)=>b.total_seconds-a.total_seconds).map(c => {
+    const pct = total > 0 ? Math.round(c.total_seconds/total*100) : 0;
+    const ci  = CAT_ORDER.indexOf(c.category);
+    return `<tr>
+      <td><span class="cat-pill"><span class="cat-pill-dot" style="background:${CAT_COLORS[ci]||'#888'}"></span>${c.label}</span></td>
+      <td class="num">${fmtH(c.total_seconds)}</td>
+      <td class="num">${c.entry_count}</td>
+      <td class="num">${pct} %</td>
+    </tr>`;
+  }).join('') + `<tr class="total-row">
+    <td>${t('report.total_row')}</td>
+    <td class="num">${fmtH(data.total_seconds)}</td>
+    <td class="num">${data.entry_count}</td>
+    <td class="num">100 %</td>
+  </tr>`;
+}
+
+function renderUserTab(data) {
+  document.querySelector('#rp-section-user .card-title').textContent = t('report.user_chart');
+  const users = data.by_user || [];
+
+  // Chart
+  if (chartUser) chartUser.destroy();
+  const ctx = document.getElementById('chart-user').getContext('2d');
+  chartUser = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: users.map(u=>u.user_name),
+      datasets: CAT_ORDER.map((cat,i) => ({
+        label: CAT_LABELS[i],
+        data: users.map(u => parseFloat(fmtHNum(u.by_category[cat]||0))),
+        backgroundColor: CAT_COLORS[i],
+        borderRadius: 4,
+        borderSkipped: false,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position:'bottom', labels:{ boxWidth:12, padding:16 }},
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label+': '+ctx.parsed.y.toFixed(1).replace('.',',')+' h' }}},
+      scales: { x: { stacked:true, grid:{display:false} }, y: { stacked:true, beginAtZero:true, ticks:{callback:v=>v+'h'}, grid:{color:'rgba(0,0,0,0.06)'} }}
+    }
+  });
+
+  // Table
+  const catShort = [t('nav.track').slice(0,4), 'Sales', 'Edu.', 'Adm.'];
+  document.querySelector('#tbl-user thead tr').innerHTML =
+    `<th>${t('report.col_employee')}</th>` +
+    catShort.map(l=>`<th class="num">${l}</th>`).join('') +
+    `<th class="num">${t('report.col_total')}</th>`;
+  const tbody = document.querySelector('#tbl-user tbody');
+  tbody.innerHTML = users.map(u => `<tr>
+    <td>${u.user_name}</td>
+    ${CAT_ORDER.map(c=>`<td class="num">${fmtH(u.by_category[c]||0)}</td>`).join('')}
+    <td class="num" style="font-weight:500">${fmtH(u.total_seconds)}</td>
+  </tr>`).join('') + (users.length>1 ? `<tr class="total-row">
+    <td>${t('report.total_row')}</td>
+    ${CAT_ORDER.map(c=>`<td class="num">${fmtH((data.by_category||[]).find(x=>x.category===c)?.total_seconds||0)}</td>`).join('')}
+    <td class="num">${fmtH(data.total_seconds)}</td>
+  </tr>` : '');
+}
+
+function renderTimelineTab(data) {
+  document.querySelector('#rp-section-timeline .card-title').textContent = t('report.timeline_chart');
+  const dates = data.by_date || [];
+
+  if (chartTimeline) chartTimeline.destroy();
+  const ctx = document.getElementById('chart-timeline').getContext('2d');
+  chartTimeline = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: dates.map(d=>d.date),
+      datasets: CAT_ORDER.map((cat,i) => ({
+        label: CAT_LABELS[i],
+        data: dates.map(d => parseFloat(fmtHNum(d.by_category[cat]||0))),
+        backgroundColor: CAT_COLORS[i],
+        borderRadius: 2,
+        borderSkipped: false,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position:'bottom', labels:{ boxWidth:12, padding:16 }},
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label+': '+ctx.parsed.y.toFixed(1).replace('.',',')+' h' }}},
+      scales: { x: { stacked:true, grid:{display:false}, ticks:{maxRotation:45} }, y: { stacked:true, beginAtZero:true, ticks:{callback:v=>v+'h'}, grid:{color:'rgba(0,0,0,0.06)'} }}
+    }
+  });
+
+  document.querySelector('#tbl-timeline thead tr').innerHTML =
+    `<th>${t('report.col_date')}</th>` +
+    CATS_LIST.map(c=>`<th class="num">${c.name.slice(0,5)}.</th>`).join('') +
+    `<th class="num">${t('report.col_total')}</th>`;
+  const tbody = document.querySelector('#tbl-timeline tbody');
+  let grandTotal = 0;
+  const catTotals = {project:0,sales:0,education:0,administration:0};
+  tbody.innerHTML = [...dates].reverse().map(d => {
+    grandTotal += d.total_seconds;
+    CAT_ORDER.forEach(c=>{ catTotals[c]+=(d.by_category[c]||0); });
+    return `<tr>
+      <td>${d.date}</td>
+      ${CAT_ORDER.map(c=>`<td class="num">${d.by_category[c]>0?fmtH(d.by_category[c]):''}</td>`).join('')}
+      <td class="num" style="font-weight:500">${fmtH(d.total_seconds)}</td>
+    </tr>`;
+  }).join('') + `<tr class="total-row">
+    <td>${t('report.total_row')}</td>
+    ${CAT_ORDER.map(c=>`<td class="num">${fmtH(catTotals[c])}</td>`).join('')}
+    <td class="num">${fmtH(grandTotal)}</td>
+  </tr>`;
+}
+
+function exportCSV() {
+  const from = document.getElementById('rp-from').value;
+  const to   = document.getElementById('rp-to').value;
+  const uid  = document.getElementById('rp-user').value;
+  const org  = document.getElementById('rp-org').value;
+  const cat  = document.getElementById('rp-cat').value;
+  let url = `/api/admin/export/csv?`;
+  if (from) url += `date_from=${from}&`;
+  if (to)   url += `date_to=${to}&`;
+  if (uid)  url += `user_id=${uid}&`;
+  if (org)  url += `organization_id=${org}&`;
+  if (cat)  url += `category=${cat}&`;
+  // Download via hidden link with auth header via fetch→blob
+  apiFetch(url)
+    .then(() => {})
+    .catch(() => {});
+  // Direct download link (token in URL as fallback) — use fetch+blob for proper auth
+  fetch(url, { headers: { Authorization: `Bearer ${token}` }})
+    .then(r => r.blob())
+    .then(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `zeiterfassung_${from||'alle'}_${to||'alle'}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    })
+    .catch(e => toast(t('report.export_error') + ' ' + e.message));
+}
+
+function printReport() {
+  window.print();
+}
+
+async function loadReportingUsers() {
+  try {
+    const [users, orgs] = await Promise.all([
+      apiFetch('/api/admin/users'),
+      apiFetch('/api/admin/organizations')
+    ]);
+    const allLabel = t('report.all');
+    const selUser = document.getElementById('rp-user');
+    selUser.innerHTML = `<option value="">${allLabel}</option>` +
+      users.map(u => `<option value="${u.id}">${u.name}${u.org_name ? ' ('+u.org_name+')' : ''}</option>`).join('');
+    const selOrg = document.getElementById('rp-org');
+    selOrg.innerHTML = `<option value="">${allLabel}</option>` +
+      orgs.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+  } catch(_) {}
+}
+
+function initReportDates() {
+  const now = new Date();
+  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  document.getElementById('rp-from').value = toDateStr(firstOfMonth);
+  document.getElementById('rp-to').value   = toDateStr(now);
+}
+
+// ── Admin sub-tabs ────────────────────────────────────────────────────────────
+
+function switchAdminTab(tab) {
+  const tabs = ['orgs','users','categories','entries'];
+  document.querySelectorAll('#view-admin .tab-sub-btn').forEach((b,i) =>
+    b.classList.toggle('active', tabs[i] === tab));
+  document.querySelectorAll('#view-admin .report-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('admin-section-' + tab).classList.add('active');
+  if (tab === 'orgs')       renderAdminOrgs();
+  if (tab === 'users')      renderAdminUsers();
+  if (tab === 'categories') renderAdminCategories();
+  if (tab === 'entries')    renderAdminEntries();
+}
+
+// ── Modal helpers ─────────────────────────────────────────────────────────────
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function closeModalOnBg(e, id) { if (e.target === document.getElementById(id)) closeModal(id); }
+
+// ── Admin: organizations ──────────────────────────────────────────────────────
+
+let _orgs = [];   // cache for dropdowns
+
+async function renderAdminOrgs() {
+  _orgs = await apiFetch('/api/admin/organizations').catch(() => []);
+  const el = document.getElementById('admin-orgs');
+  if (!_orgs.length) {
+    el.innerHTML = `<div class="empty-state"><i class="ti ti-building"></i>${t('org.empty')}</div>`;
+    return;
+  }
+  el.innerHTML = _orgs.map(org => `
+    <div class="org-card" id="org-card-${org.id}">
+      <div class="org-card-header" onclick="toggleOrgBody(${org.id})">
+        <div class="org-avatar">${orgInitials(org.name)}</div>
+        <div class="org-info">
+          <div class="org-name">${org.name}${!org.active ? ` <span class="badge-inactive">${t('cat.inactive_badge')}</span>` : ''}</div>
+          <div class="org-meta">${org.description || t('org.no_desc')}</div>
+        </div>
+        <div class="org-badges">
+          <span class="badge-count"><i class="ti ti-users" style="font-size:12px"></i> ${org.member_count}</span>
+          <span class="badge-count"><i class="ti ti-clock" style="font-size:12px"></i> ${org.total_entries}</span>
+          <i class="ti ti-chevron-down" style="color:var(--text-muted);font-size:16px" id="org-chevron-${org.id}"></i>
+        </div>
+      </div>
+      <div class="org-body" id="org-body-${org.id}">
+        <div class="org-actions">
+          <button class="btn-xs" onclick="openUserModal(null,${org.id})"><i class="ti ti-user-plus"></i> ${t('org.add_member_btn')}</button>
+          <button class="btn-xs" onclick="openOrgModal(${org.id})"><i class="ti ti-edit"></i> ${t('org.edit_btn')}</button>
+          <button class="btn-xs danger" onclick="deleteOrg(${org.id},'${org.name.replace(/'/g,"\\'")}')"><i class="ti ti-trash"></i> ${t('org.delete_btn')}</button>
+        </div>
+        <div id="org-members-${org.id}">
+          <div style="font-size:12px;color:var(--text-muted);padding:6px 0">Mitarbeiter laden…</div>
+        </div>
+      </div>
+    </div>`).join('');
+
+  refreshOrgDropdowns();
+}
+
+function orgInitials(name) {
+  return name.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+async function toggleOrgBody(orgId) {
+  const body = document.getElementById('org-body-' + orgId);
+  const chev = document.getElementById('org-chevron-' + orgId);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  chev.style.transform = isOpen ? '' : 'rotate(180deg)';
+  if (!isOpen) await loadOrgMembers(orgId);
+}
+
+async function loadOrgMembers(orgId) {
+  const container = document.getElementById('org-members-' + orgId);
+  const members = await apiFetch(`/api/admin/organizations/${orgId}/members`).catch(() => []);
+  if (!members.length) {
+    container.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:8px 0">${t('org.no_members')}</div>`;
+    return;
+  }
+  container.innerHTML = members.map(m => `
+    <div class="member-row">
+      <div class="member-avatar">${initials(m.name)}</div>
+      <div class="member-info">
+        <div class="member-name">${m.name}${m.role==='admin'?'<span class="admin-badge" style="margin-left:6px">Admin</span>':''}</div>
+        <div class="member-email">${m.email}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn-xs" onclick="openUserModal(${m.id},${orgId})"><i class="ti ti-edit"></i></button>
+        <button class="btn-xs danger" onclick="removeFromOrg(${m.id},'${m.name.replace(/'/g,"\\'")}')"><i class="ti ti-user-minus"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+// ── Org modal ─────────────────────────────────────────────────────────────────
+
+function openOrgModal(orgId = null) {
+  const org = orgId ? _orgs.find(o => o.id === orgId) : null;
+  document.getElementById('modal-org-id').value = orgId || '';
+  document.getElementById('modal-org-name').value = org?.name || '';
+  document.getElementById('modal-org-desc').value = org?.description || '';
+  document.getElementById('modal-org-title').innerHTML = org
+    ? `<i class="ti ti-edit"></i> ${t('org.modal_edit')}`
+    : `<i class="ti ti-building"></i> ${t('org.modal_create')}`;
+  document.getElementById('modal-org').style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-org-name').focus(), 50);
+}
+
+async function saveOrg() {
+  const id   = document.getElementById('modal-org-id').value;
+  const name = document.getElementById('modal-org-name').value.trim();
+  const desc = document.getElementById('modal-org-desc').value.trim();
+  if (!name) { toast('Bitte einen Namen eingeben'); return; }
+  try {
+    if (id) {
+      await apiFetch(`/api/admin/organizations/${id}`, { method:'PUT', body: JSON.stringify({ name, description: desc }) });
+      toast(t('org.updated'));
+    } else {
+      await apiFetch('/api/admin/organizations', { method:'POST', body: JSON.stringify({ name, description: desc }) });
+      toast(t('org.created'));
+    }
+    closeModal('modal-org');
+    renderAdminOrgs();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+async function deleteOrg(orgId, orgName) {
+  if (!confirm(t('org.delete_confirm'))) return;
+  try {
+    await apiFetch(`/api/admin/organizations/${orgId}`, { method:'DELETE' });
+    toast(t('org.deleted'));
+    renderAdminOrgs();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+// ── User modal ────────────────────────────────────────────────────────────────
+
+function refreshOrgDropdowns() {
+  ['modal-user-org'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— Keine Organisation —</option>' +
+      _orgs.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+    if (cur) sel.value = cur;
+  });
+}
+
+async function openUserModal(userId = null, defaultOrgId = null) {
+  // Ensure orgs are loaded for dropdown
+  if (!_orgs.length) _orgs = await apiFetch('/api/admin/organizations').catch(() => []);
+  refreshOrgDropdowns();
+
+  document.getElementById('modal-user-id').value = userId || '';
+  document.getElementById('modal-user-password').value = '';
+
+  if (userId) {
+    // Edit mode: fetch user
+    const users = await apiFetch('/api/admin/users').catch(() => []);
+    const u = users.find(x => x.id === userId);
+    if (!u) return;
+    document.getElementById('modal-user-name').value  = u.name;
+    document.getElementById('modal-user-email').value = u.email;
+    document.getElementById('modal-user-org').value   = u.organization_id || '';
+    document.getElementById('modal-user-role').value  = u.role;
+    document.getElementById('modal-user-title').innerHTML  = `<i class="ti ti-edit"></i> ${t('user.modal_edit')}`;
+    document.getElementById('modal-user-pw-label').textContent = t('user.new_pw_label');
+  } else {
+    document.getElementById('modal-user-name').value  = '';
+    document.getElementById('modal-user-email').value = '';
+    document.getElementById('modal-user-org').value   = defaultOrgId || '';
+    document.getElementById('modal-user-role').value  = 'user';
+    document.getElementById('modal-user-title').innerHTML  = `<i class="ti ti-user-plus"></i> ${t('user.modal_create')}`;
+    document.getElementById('modal-user-pw-label').textContent = t('user.pw_label');
+  }
+  document.getElementById('modal-user').style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-user-name').focus(), 50);
+}
+
+async function saveUser() {
+  const id       = document.getElementById('modal-user-id').value;
+  const name     = document.getElementById('modal-user-name').value.trim();
+  const email    = document.getElementById('modal-user-email').value.trim();
+  const password = document.getElementById('modal-user-password').value;
+  const orgId    = document.getElementById('modal-user-org').value || null;
+  const role     = document.getElementById('modal-user-role').value;
+
+  if (!name)  { toast(t('common.name_req')); return; }
+  if (!email) { toast(t('common.email_req')); return; }
+
+  try {
+    if (id) {
+      const body = { name, email, role, organization_id: orgId ? parseInt(orgId) : null };
+      if (password) body.password = password;
+      await apiFetch(`/api/admin/users/${id}`, { method:'PUT', body: JSON.stringify(body) });
+      toast(t('user.updated'));
+    } else {
+      if (!password) { toast(t('common.pw_req')); return; }
+      await apiFetch('/api/admin/users', { method:'POST', body: JSON.stringify({
+        name, email, password, role, organization_id: orgId ? parseInt(orgId) : null
+      })});
+      toast(t('user.created'));
+    }
+    closeModal('modal-user');
+    renderAdminOrgs();
+    if (orgId) {
+      const body = document.getElementById('org-body-' + orgId);
+      if (body?.classList.contains('open')) loadOrgMembers(parseInt(orgId));
+    }
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+async function removeFromOrg(userId, userName) {
+  if (!confirm(`${userName} ${t('org.remove_confirm')}`)) return;
+  try {
+    await apiFetch(`/api/admin/users/${userId}`, { method:'PUT', body: JSON.stringify({ organization_id: null }) });
+    toast(t('org.removed'));
+    renderAdminOrgs();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+// ── Admin: category management ────────────────────────────────────────────────
+
+function buildIconGrid(selected) {
+  const grid = document.getElementById('icon-grid');
+  grid.innerHTML = AVAILABLE_ICONS.map(icon => `
+    <div class="icon-opt${icon === selected ? ' selected' : ''}" title="${icon}"
+         onclick="selectIcon('${icon}')">
+      <i class="${icon}"></i>
+    </div>`).join('');
+}
+
+function selectIcon(icon) {
+  document.getElementById('cat-icon').value = icon;
+  document.querySelectorAll('.icon-opt').forEach(el => {
+    el.classList.toggle('selected', el.title === icon);
+  });
+}
+
+function toggleCatForm() {
+  const form = document.getElementById('cat-form');
+  const isHidden = form.style.display === 'none';
+  if (isHidden) {
+    form.style.display = '';
+    document.getElementById('cat-edit-id').value = '';
+    document.getElementById('cat-name').value = '';
+    document.getElementById('cat-color').value = '#534AB7';
+    document.getElementById('cat-icon').value = 'ti-tag';
+    document.getElementById('cat-form-title').innerHTML = `<i class="ti ti-plus"></i> ${t('cat.create_title')}`;
+    buildIconGrid('ti-tag');
+  } else {
+    form.style.display = 'none';
+  }
+}
+
+function cancelCatForm() {
+  document.getElementById('cat-form').style.display = 'none';
+}
+
+function editCat(cat) {
+  const form = document.getElementById('cat-form');
+  form.style.display = '';
+  document.getElementById('cat-edit-id').value = cat.id;
+  document.getElementById('cat-name').value = cat.name;
+  document.getElementById('cat-color').value = cat.color;
+  document.getElementById('cat-icon').value = cat.icon;
+  document.getElementById('cat-form-title').innerHTML = `<i class="ti ti-edit"></i> ${t('cat.edit_title')}`;
+  buildIconGrid(cat.icon);
+  form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function saveCat() {
+  const editId = document.getElementById('cat-edit-id').value;
+  const name   = document.getElementById('cat-name').value.trim();
+  const color  = document.getElementById('cat-color').value;
+  const icon   = document.getElementById('cat-icon').value;
+  if (!name) { toast(t('common.name_req')); return; }
+
+  try {
+    if (editId) {
+      await apiFetch(`/api/admin/categories/${editId}`, {
+        method: 'PUT', body: JSON.stringify({ name, color, icon })
+      });
+      toast(t('cat.updated'));
+    } else {
+      await apiFetch('/api/admin/categories', {
+        method: 'POST', body: JSON.stringify({ name, color, icon })
+      });
+      toast(t('cat.created'));
+    }
+    cancelCatForm();
+    await loadCategories();
+    buildCategoryGrid();
+    rebuildCategorySelects();
+    renderAdminCategories();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+async function toggleCatActive(cat) {
+  try {
+    await apiFetch(`/api/admin/categories/${cat.id}`, {
+      method: 'PUT', body: JSON.stringify({ active: !cat.active })
+    });
+    toast(cat.active ? t('cat.deactivated') : t('cat.activated'));
+    await loadCategories();
+    buildCategoryGrid();
+    rebuildCategorySelects();
+    renderAdminCategories();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+async function deleteCat(cat) {
+  if (!confirm(t('cat.delete_confirm'))) return;
+  try {
+    await apiFetch(`/api/admin/categories/${cat.id}`, { method: 'DELETE' });
+    toast(t('cat.deleted'));
+    await loadCategories();
+    buildCategoryGrid();
+    rebuildCategorySelects();
+    renderAdminCategories();
+  } catch(e) { toast(t('common.error') + ' ' + e.message); }
+}
+
+async function renderAdminCategories() {
+  const all = await apiFetch('/api/categories?include_inactive=true').catch(() => []);
+  const container = document.getElementById('admin-categories');
+  if (!all.length) {
+    container.innerHTML = `<div class="empty-state"><i class="ti ti-tag"></i>${t('cat.empty')}</div>`;
+    return;
+  }
+  container.innerHTML = all.map(c => `
+    <div class="cat-row">
+      <div class="cat-swatch" style="background:${c.color}">
+        <i class="ti ${c.icon}"></i>
+      </div>
+      <div class="cat-row-info">
+        <div class="cat-row-name">
+          ${c.name}
+          ${!c.active ? `<span class="badge-inactive">${t('cat.inactive_badge')}</span>` : ''}
+        </div>
+        <div class="cat-row-meta">${t('cat.slug_prefix')} ${c.slug} · ${t('cat.order_prefix')} ${c.sort_order}</div>
+      </div>
+      <div class="cat-row-actions">
+        <button class="btn-xs" onclick='editCat(${JSON.stringify(c)})'>
+          <i class="ti ti-edit"></i> ${t('cat.save_btn')}
+        </button>
+        <button class="btn-xs" onclick='toggleCatActive(${JSON.stringify(c)})'>
+          ${c.active
+            ? `<i class="ti ti-eye-off"></i> ${t('cat.deactivate_btn')}`
+            : `<i class="ti ti-eye"></i> ${t('cat.activate_btn')}`}
+        </button>
+        <button class="btn-xs danger" onclick='deleteCat(${JSON.stringify(c)})'>
+          <i class="ti ti-trash"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+
+applyTranslations();
+if (token && currentUser) { showApp(); }
+else { document.getElementById('auth-screen').style.display = 'flex'; }
+</script>
+</body>
+</html>
